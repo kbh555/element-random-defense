@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>원소 랜덤 타워 디펜스</title>
+    <style>
+        body {
+            font-family: 'Malgun Gothic', sans-serif;
+            background-color: #1a1c23;
+            color: #e1e4e6;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+        }
+        h1 { color: #f1c40f; margin-bottom: 5px; text-shadow: 0 2px 4px rgba(0,0,0,0.5); }
+        p { color: #95a5a6; margin-top: 0; margin-bottom: 25px; text-align: center; }
+
+        .dashboard {
+            background: #2c3e50;
+            max-width: 1100px;
+            width: 100%;
+            padding: 12px 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            font-size: 14px;
+            font-weight: bold;
+            margin-bottom: 20px;
+            box-sizing: border-box;
+            border: 1px solid #34495e;
+        }
+        .stat-box { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+        .coin-txt { color: #f39c12; font-size: 22px; }
+        .mob-txt { color: #e74c3c; font-size: 22px; font-weight: 900; }
+        .level-txt { color: #e67e22; font-size: 20px; }
+        .score-txt { color: #3498db; font-size: 22px; }
+        .player-txt { color: #2ecc71; font-size: 16px; font-weight: bold; }
+
+        #boss-alert {
+            display: none;
+            position: absolute;
+            top: 75px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: linear-gradient(90deg, rgba(127,29,29,0.95), rgba(211,84,0,0.95), rgba(127,29,29,0.95));
+            color: white;
+            width: calc(100% - 40px);
+            max-width: 1100px;
+            text-align: center;
+            padding: 10px;
+            font-weight: bold;
+            border-radius: 8px;
+            border: 1px solid #f1c40f;
+            z-index: 99;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+            animation: blink 0.8s infinite;
+            box-sizing: border-box;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        .tab-menu {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 15px;
+            max-width: 1100px;
+            width: 100%;
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 12px;
+            font-size: 14px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background-color: #34495e;
+            color: #bdc3c7;
+        }
+        .tab-btn.active {
+            background-color: #f1c40f;
+            color: #1a1c23;
+            box-shadow: 0 4px 10px rgba(241,196,15,0.3);
+        }
+
+        .main-layout {
+            display: flex;
+            max-width: 1100px;
+            width: 100%;
+            gap: 20px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .left-panel {
+            flex: 1.2;
+            min-height: 460px;
+            background: #242730;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #2c3e50;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .center-panel {
+            flex: 0.8;
+            background: #242730;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #2c3e50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .right-panel {
+            flex: 0.8;
+            background: #1f212a;
+            padding: 15px;
+            border-radius: 12px;
+            border: 1px solid #f1c40f;
+            box-sizing: border-box;
+            max-height: 460px;
+            overflow-y: auto;
+        }
+
+        #defense-canvas {
+            background-color: #15171c;
+            border: 2px solid #34495e;
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        #retry-overlay {
+            display: none;
+            position: absolute;
+            top: 40px;
+            left: 15px;
+            width: 360px;
+            height: 360px;
+            background: rgba(20, 22, 28, 0.85);
+            border-radius: 8px;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+        }
+        .retry-btn {
+            background: linear-gradient(135deg, #f1c40f, #f39c12);
+            color: #1a1c23;
+            border: none;
+            padding: 14px 28px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(241,196,15,0.4);
+        }
+
+        .game-panel { display: none; }
+        .game-panel.active { display: block; }
+
+        .quiz-header { display: flex; justify-content: space-between; margin-bottom: 15px; padding-bottom: 8px; border-bottom: 1px solid #34495e; font-size: 13px;}
+        .quiz-q { font-size: 15px; font-weight: bold; color: #f1c40f; margin-bottom: 15px; min-height: 55px; line-height: 1.5; background: #1a1c23; padding: 10px; border-radius: 6px; border-left: 4px solid #f1c40f;}
+        .quiz-options { display: grid; grid-template-columns: 1fr; gap: 9px; }
+        .quiz-btn {
+            background: #2c3e50; color: #fff; border: 1px solid #34495e; padding: 12px; border-radius: 8px;
+            font-size: 14px; font-weight: bold; cursor: pointer; text-align: left;
+        }
+        .quiz-btn:hover { background: #34495e; border-color: #f1c40f; }
+
+        .feedback-popup {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(18, 19, 24, 0.95);
+            border: 2px solid #e74c3c;
+            box-shadow: 0 0 20px rgba(231, 76, 60, 0.5);
+            padding: 20px 30px;
+            border-radius: 12px;
+            text-align: center;
+            z-index: 100;
+            width: 80%;
+            box-sizing: border-box;
+            animation: fadeIn 0.2s ease-out;
+        }
+        .feedback-popup.correct-pop {
+            border-color: #2ecc71;
+            box-shadow: 0 0 20px rgba(46, 204, 113, 0.5);
+        }
+        @keyframes fadeIn { from { opacity: 0; transform: translate(-50%, -45%); } to { opacity: 1; transform: translate(-50%, -50%); } }
+
+        .gacha-zone { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; }
+        .gacha-ctrls { display: flex; flex-direction: column; gap: 10px; width: 100%; }
+        .gacha-btn { background: linear-gradient(135deg, #e74c3c, #c0392b); color: white; border: none; padding: 12px 15px; font-size: 13px; font-weight: bold; border-radius: 20px; cursor: pointer; width: 100%; }
+        .ticket-btn { background: linear-gradient(135deg, #2ecc71, #27ae60); color: white; border: none; padding: 12px 15px; font-size: 13px; font-weight: bold; border-radius: 20px; cursor: pointer; width: 100%; }
+        .upg-btn { background: linear-gradient(135deg, #9b59b6, #8e44ad); color: white; border: none; padding: 12px 15px; font-size: 13px; font-weight: bold; border-radius: 20px; cursor: pointer; width: 100%; }
+        .combine-btn { background: #f39c12; color: #1a1c23; border: none; padding: 12px 15px; font-size: 13px; font-weight: bold; border-radius: 20px; cursor: pointer; width: 100%; }
+        .gacha-btn:disabled, .ticket-btn:disabled, .upg-btn:disabled { background: #7f8c8d !important; cursor: not-allowed; }
+        .chance-info { font-size: 11px; color: #bdc3c7; background: #1a1c23; padding: 8px; border-radius: 6px; width: 100%; text-align: center; box-sizing: border-box; }
+
+        .periodic-table { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+        .element-cell {
+            border: 1px dashed #5d6d7e; border-radius: 4px; height: 50px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            background-color: #2c3e50; color: #5d6d7e; font-weight: bold; font-size: 10px; opacity: 0.3;
+        }
+        .element-cell.acquired { border-style: solid; color: white !important; opacity: 1 !important; }
+        .element-cell.acquired.C { background-color: #7f8c8d; }
+        .element-cell.acquired.B { background-color: #3498db; }
+        .element-cell.acquired.A { background-color: #2ecc71; }
+        .element-cell.acquired.SR { background-color: #9b59b6; }
+        .element-cell.acquired.SSR { background-color: #d35400; border-color: #f1c40f; }
+        .empty-cell { grid-column: span 6; }
+
+        .shop-title { font-size: 16px; color: #f1c40f; font-weight: bold; text-align: center; margin-bottom: 15px; border-bottom: 2px solid #f1c40f; padding-bottom: 5px;}
+    </style>
+</head>
+<body>
+
+    <h1>🧪 원소 랜덤 타워 디펜스</h1>
+    <p>💡 밸런스 패치 완료! SR(3쿠션 도탄) & SSR(독 안개 장판) 특수 공격 리워크!</p>
+
+    <div id="boss-alert">🦅 WARNING: 분노한 붉은 깃털의 '거대 황금부리 칼날부리' 보스가 출현했습니다! 🦅</div>
+
+    <div class="dashboard">
+        <div class="stat-box"><span>🔬 연구원</span><span id="player-name" class="player-txt">미등록</span></div>
+        <div class="stat-box"><span>🏆 내 스코어</span><span id="score-count" class="score-txt">0</span></div>
+        <div class="stat-box"><span>현재 몹 레벨</span><span id="monster-level" class="level-txt">1</span>Lv🔥</div>
+        <div class="stat-box"><span>진행도</span><span id="quiz-progress" style="color:#3498db; font-size:18px;">0 / 80</span>📝</div>
+        <div class="stat-box"><span>라인 몹 수</span><span id="mob-count" class="mob-txt">0</span> / 40☠️</div>
+        <div class="stat-box"><span>보유 자원</span><div>🪙<span id="coin-count" style="color:#f39c12; font-size:16px; margin-right:5px;">0</span> 🎫<span id="ticket-count" style="color:#2ecc71; font-size:16px;">0</span></div></div>
+    </div>
+
+    <div class="tab-menu">
+        <button class="tab-btn active" id="btn-quiz" onclick="switchTab('quiz')">📝 마스터 퀴즈 (+2코인 / -1코인)</button>
+        <button class="tab-btn" id="btn-table" onclick="switchTab('table')">📊 컬렉션: 주기율표 영구강화 (+50%)</button>
+    </div>
+
+    <div class="main-layout">
+        <div class="left-panel">
+            <div class="game-panel active" id="panel-quiz">
+                <div class="quiz-header">
+                    <span id="quiz-category" style="background:#34495e; color:#fff; padding:3px 6px; border-radius:4px; font-weight:bold;">카테고리</span>
+                    <span>정답: <span style="color:#2ecc71; font-weight:bold;">+2코인 / +100점</span> | 오답: <span style="color:#e74c3c; font-weight:bold;">-1코인</span></span>
+                </div>
+                <div class="quiz-q" id="quiz-question">문제를 불러오는 중...</div>
+                <div class="quiz-options">
+                    <button class="quiz-btn" onclick="checkAnswer(1)">① <span id="opt1"></span></button>
+                    <button class="quiz-btn" onclick="checkAnswer(2)">② <span id="opt2"></span></button>
+                    <button class="quiz-btn" onclick="checkAnswer(3)">③ <span id="opt3"></span></button>
+                    <button class="quiz-btn" onclick="checkAnswer(4)">④ <span id="opt4"></span></button>
+                </div>
+            </div>
+
+            <div id="quiz-feedback" class="feedback-popup">
+                <h3 id="feedback-title" style="margin: 0 0 10px 0; font-size: 20px;">틀렸습니다!</h3>
+                <p id="feedback-msg" style="margin: 0; color: #fff; font-size: 15px; font-weight: bold;"></p>
+            </div>
+
+            <div class="game-panel" id="panel-table">
+                <h4 style="margin:0 0 10px 0; color:#f1c40f; text-align:center;">획득 원소 주기율표 (타워 영구 흡수 시 해당 원소 데미지 +50% 누적)</h4>
+                <div class="periodic-table" id="periodic-table"></div>
+            </div>
+        </div>
+
+        <div class="center-panel">
+            <div style="font-size:13px; font-weight:bold; margin-bottom:8px; color:#f1c40f;">⚔️ 디펜스 라인 (4x4 필드 - 배치된 타워 클릭 시 도감 흡수)</div>
+            <canvas id="defense-canvas" width="360" height="360"></canvas>
+            
+            <div id="retry-overlay">
+                <h2 style="color:#e74c3c; margin-bottom:10px; font-size:24px; text-shadow:0 2px 4px #000;">실험 실패! (라인 몹 40마리 초과)</h2>
+                <p id="final-score-txt" style="color:#fff; margin-bottom:20px; font-size:14px;"></p>
+                <button class="retry-btn" onclick="restartGame()">🔄 실시간 다시 도전하기</button>
+            </div>
+        </div>
+
+        <div class="right-panel">
+            <div class="shop-title">🎁 원소 소환 및 합성 상점</div>
+            <div class="gacha-zone">
+                <div class="gacha-ctrls">
+                    <button class="gacha-btn" onclick="drawGacha('coin')">코인 소환 (4코인 소모)</button>
+                    <button class="ticket-btn" id="btn-ticket-draw" onclick="drawGacha('ticket')">소환권 사용 (1장)</button>
+                    <button class="upg-btn" id="btn-upgrade" onclick="upgradeGacha()">확률 업 레벨업 (<span id="upg-cost">8</span>코인)</button>
+                    <button class="combine-btn" onclick="combineFieldTowers()">상위 등급 융합 (동일등급 3개 자동합성)</button>
+                </div>
+                <div class="chance-info" id="chance-display">확률 로딩 중...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+
+            if (type === 'correct') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(523.25, audioCtx.currentTime); 
+                osc.frequency.setValueAtTime(659.25, audioCtx.currentTime + 0.1); 
+                osc.frequency.setValueAtTime(783.99, audioCtx.currentTime + 0.2); 
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.4);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth'; osc.frequency.setValueAtTime(120, audioCtx.currentTime);
+                gain.gain.setValueAtTime(0.3, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'shoot') {
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(800, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(200, audioCtx.currentTime + 0.08);
+                gain.gain.setValueAtTime(0.04, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.08);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.08);
+            } else if (type === 'hit') {
+                osc.type = 'sine'; osc.frequency.setValueAtTime(450, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(90, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.12, audioCtx.currentTime); gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start(); osc.stop(audioCtx.currentTime + 0.1);
+            }
+        }
+
+        const rawElements = [
+            { no: 1, symbol: "H", name: "수소", grade: "A", color: "#2ecc71" },
+            { no: 2, symbol: "He", name: "헬륨", grade: "SSR", color: "#d35400" },
+            { no: 3, symbol: "Li", name: "리튬", grade: "SR", color: "#9b59b6" },
+            { no: 4, symbol: "Be", name: "베릴륨", grade: "SSR", color: "#d35400" },
+            { no: 5, symbol: "B", name: "붕소", grade: "SR", color: "#9b59b6" },
+            { no: 6, symbol: "C", name: "탄소", grade: "A", color: "#2ecc71" },
+            { no: 7, symbol: "N", name: "질소", grade: "SR", color: "#9b59b6" },
+            { no: 8, symbol: "O", name: "산소", grade: "C", color: "#7f8c8d" },
+            { no: 9, symbol: "F", name: "플루오린", grade: "SR", color: "#9b59b6" },
+            { no: 10, symbol: "Ne", name: "네온", grade: "SSR", color: "#d35400" },
+            { no: 11, symbol: "Na", name: "나트륨", grade: "B", color: "#3498db" },
+            { no: 12, symbol: "Mg", name: "마그네슘", grade: "B", color: "#3498db" },
+            { no: 13, symbol: "Al", name: "알루미늄", grade: "B", color: "#3498db" },
+            { no: 14, symbol: "Si", name: "규소", grade: "C", color: "#7f8c8d" },
+            { no: 15, symbol: "P", name: "인", grade: "A", color: "#2ecc71" },
+            { no: 16, symbol: "S", name: "황", grade: "A", color: "#2ecc71" },
+            { no: 17, symbol: "Cl", name: "염소", grade: "SR", color: "#9b59b6" },
+            { no: 18, symbol: "Ar", name: "아르곤", grade: "SSR", color: "#d35400" },
+            { no: 19, symbol: "K", name: "칼륨", grade: "B", color: "#3498db" },
+            { no: 20, symbol: "Ca", name: "칼슘", grade: "B", color: "#3498db" }
+        ];
+
+        const elementsData = {}; rawElements.forEach(el => elementsData[el.no] = el);
+
+        const masterQuizBank = [
+            { cat: "원자 번호", q: "수소(H)의 원자 번호는 몇 번일까요?", os: ["1번", "2번", "3번", "4번"], a: 1 },
+            { cat: "원자 번호", q: "비활성 기체인 헬륨(He)의 원자 번호는?", os: ["1번", "2번", "5번", "10번"], a: 2 },
+            { cat: "원자 번호", q: "알칼리 금속인 리튬(Li)의 원자 번호는?", os: ["3번", "4번", "11번", "19번"], a: 1 },
+            { cat: "원자 번호", q: "베릴륨(Be)의 원자 번호는?", os: ["2번", "3번", "4번", "12번"], a: 3 },
+            { cat: "원자 번호", q: "붕소(B)의 원자 번호는?", os: ["5번", "6번", "13번", "15번"], a: 1 },
+            { cat: "원자 번호", q: "탄소(C)의 원자 번호는?", os: ["4번", "6번", "8번", "14번"], a: 2 },
+            { cat: "원자 번호", q: "질소(N)의 원자 번호는?", os: ["7번", "8번", "15번", "16번"], a: 1 },
+            { cat: "원자 번호", q: "산소(O)의 원자 번호는?", os: ["6번", "7번", "8번", "16번"], a: 3 },
+            { cat: "원자 번호", q: "플루오린(F)의 원자 번호는?", os: ["9번", "17번", "11번", "19번"], a: 1 },
+            { cat: "원자 번호", q: "네온(Ne)의 원자 번호는?", os: ["2번", "10번", "18번", "20번"], a: 2 },
+            { cat: "원자 번호", q: "나트륨(Na)의 원자 번호는?", os: ["11번", "12번", "13번", "19번"], a: 1 },
+            { cat: "원자 번호", q: "마그네슘(Mg)의 원자 번호는?", os: ["11번", "12번", "20번", "14번"], a: 2 },
+            { cat: "원자 번호", q: "알루미늄(Al)의 원자 번호는?", os: ["13번", "14번", "15번", "5번"], a: 1 },
+            { cat: "원자 번호", q: "규소(Si)의 원자 번호는?", os: ["6번", "14번", "16번", "18번"], a: 2 },
+            { cat: "원자 번호", q: "인(P)의 원자 번호는?", os: ["15번", "16번", "7번", "5번"], a: 1 },
+            { cat: "원자 번호", q: "황(S)의 원자 번호는?", os: ["8번", "14번", "16번", "17번"], a: 3 },
+            { cat: "원자 번호", q: "염소(Cl)의 원자 번호는?", os: ["9번", "15번", "17번", "35번"], a: 3 },
+            { cat: "원자 번호", q: "아르곤(Ar)의 원자 번호는?", os: ["10번", "18번", "20번", "36번"], a: 2 },
+            { cat: "원자 번호", q: "칼륨(K)의 원자 번호는?", os: ["11번", "15번", "19번", "20번"], a: 3 },
+            { cat: "원자 번호", q: "칼슘(Ca)의 원자 번호는?", os: ["12번", "19번", "20번", "38번"], a: 3 },
+
+            { cat: "원소 기호", q: "수소의 올바른 원소 기호는?", os: ["H", "He", "Li", "N"], a: 1 },
+            { cat: "원소 기호", q: "헬륨의 올바른 원소 기호는?", os: ["H", "He", "Be", "Ne"], a: 2 },
+            { cat: "원소 기호", q: "리튬의 올바른 원소 기호는?", os: ["Li", "Le", "Rb", "Na"], a: 1 },
+            { cat: "원소 기호", q: "베릴륨의 올바른 원소 기호는?", os: ["B", "Be", "Bi", "Ba"], a: 2 },
+            { cat: "원소 기호", q: "붕소의 올바른 원소 기호는?", os: ["B", "Bo", "Br", "Be"], a: 1 },
+            { cat: "원소 기호", q: "탄소의 올바른 원소 기호는?", os: ["Ca", "Co", "C", "Cl"], a: 3 },
+            { cat: "원소 기호", q: "질소의 올바른 원소 기호는?", os: ["Ni", "Na", "Ns", "N"], a: 4 },
+            { cat: "원소 기호", q: "산소의 올바른 원소 기호는?", os: ["Os", "O", "Oz", "On"], a: 2 },
+            { cat: "원소 기호", q: "플루오린의 올바른 원소 기호는?", os: ["F", "Fl", "Fe", "Fr"], a: 1 },
+            { cat: "원소 기호", q: "네온의 올바른 원소 기호는?", os: ["N", "No", "Ne", "Na"], a: 3 },
+            { cat: "원소 기호", q: "나트륨의 올바른 원소 기호는?", os: ["N", "Na", "Nt", "Nu"], a: 2 },
+            { cat: "원소 기호", q: "마그네슘의 올바른 원소 기호는?", os: ["M", "Ma", "Mn", "Mg"], a: 4 },
+            { cat: "원소 기호", q: "알루미늄의 올바른 원소 기호는?", os: ["A", "Al", "Am", "Au"], a: 2 },
+            { cat: "원소 기호", q: "규소의 올바른 원소 기호는?", os: ["S", "Si", "Sc", "Se"], a: 2 },
+            { cat: "원소 기호", q: "인의 올바른 원소 기호는?", os: ["I", "In", "P", "K"], a: 3 },
+            { cat: "원소 기호", q: "황의 올바른 원소 기호는?", os: ["H", "W", "S", "Su"], a: 3 },
+            { cat: "원소 기호", q: "염소의 올바른 원소 기호는?", os: ["C", "Ch", "Cl", "Cr"], a: 3 },
+            { cat: "원소 기호", q: "아르곤의 올바른 원소 기호는?", os: ["A", "Ag", "An", "Ar"], a: 4 },
+            { cat: "원소 기호", q: "칼륨의 올바른 원소 기호는?", os: ["K", "Ka", "Ca", "Kl"], a: 1 },
+            { cat: "원소 기호", q: "칼슘의 올바른 원소 기호는?", os: ["C", "Ca", "Cs", "Cu"], a: 2 },
+
+            { cat: "원소 이름", q: "원소 기호 'H'의 한국어 명칭은 무엇일까요?", os: ["헬륨", "수소", "하이드로젠", "탄소"], a: 2 },
+            { cat: "원소 이름", q: "원소 기호 'He'의 명칭은?", os: ["수소", "헬륨", "네온", "아르곤"], a: 2 },
+            { cat: "원소 이름", q: "원소 기호 'Li'의 명칭은?", os: ["나트륨", "칼륨", "리튬", "베릴륨"], a: 3 },
+            { cat: "원소 이름", q: "원소 기호 'Be'의 명칭은?", os: ["붕소", "바륨", "베릴륨", "비스무트"], a: 3 },
+            { cat: "원소 이름", q: "원소 기호 'B'의 명칭은?", os: ["붕소", "베릴륨", "바륨", "브롬"], a: 1 },
+            { cat: "원소 이름", q: "원소 기호 'C'의 명칭은?", os: ["구리", "칼슘", "탄소", "염소"], a: 3 },
+            { cat: "원소 이름", q: "원소 기호 'N'의 명칭은?", os: ["나트륨", "네온", "질소", "니켈"], a: 3 },
+            { cat: "원소 이름", q: "원소 기호 'O'의 명칭은?", os: ["산소", "오스뮴", "아연", "인"], a: 1 },
+            { cat: "원소 이름", q: "원소 기호 'F'의 명칭은?", os: ["철", "프랑슘", "플루오린", "인"], a: 3 },
+            { cat: "원소 이름", q: "원소 기호 'Ne'의 명칭은?", os: ["질소", "나트륨", "네온", "아르곤"], a: 3 },
+            { cat: "원소 기호", q: "원소 기호 'Na'의 명칭은?", os: ["나트륨", "칼륨", "질소", "네온"], a: 1 },
+            { cat: "원소 기호", q: "원소 기호 'Mg'의 명칭은?", os: ["망가니즈", "수은", "마그네슘", "바륨"], a: 3 },
+            { cat: "원소 기호", q: "원소 기호 'Al'의 명칭은?", os: ["은", "알루미늄", "금", "아연"], a: 2 },
+            { cat: "원소 이름", q: "원소 기호 'Si'의 명칭은?", os: ["황", "규소", "셀레늄", "은"], a: 2 },
+            { cat: "원소 이름", q: "원소 기호 'P'의 명칭은?", os: ["인", "칼륨", "플루오린", "납"], a: 1 },
+            { cat: "원소 이름", q: "원소 기호 'S'의 명칭은?", os: ["나트륨", "황", "규소", "주석"], a: 2 },
+            { cat: "원소 이름", q: "원소 기호 'Cl'의 명칭은?", os: ["탄소", "칼슘", "염소", "크롬"], a: 3 },
+            { cat: "원소 이름", q: "원소 기호 'Ar'의 명칭은?", os: ["아르곤", "비소", "아연", "은"], a: 1 },
+            { cat: "원소 이름", q: "원소 기호 'K'의 명칭은?", os: ["칼슘", "크립톤", "나트륨", "칼륨"], a: 4 },
+            { cat: "원소 이름", q: "원소 기호 'Ca'의 명칭은?", os: ["칼륨", "칼슘", "탄소", "구리"], a: 2 },
+
+            { cat: "실생활 상식", q: "우주에서 가장 풍부하며 미래 청정 에너지원으로 꼽히는 원소는?", os: ["산소", "수소", "질소", "헬륨"], a: 2 },
+            { cat: "실생활 상식", q: "들이마시면 목소리가 가늘고 변하게 만드는 충전용 비활성 기체는?", os: ["네온", "산소", "헬륨", "수소"], a: 3 },
+            { cat: "실생활 상식", q: "스마트폰 배터리에 광범위하게 쓰이는 가장 가벼운 알칼리 금속은?", os: ["나트륨", "리튬", "칼륨", "마그네슘"], a: 2 },
+            { cat: "실생활 상식", q: "연필심과 다이아몬드를 이루는 공통적인 기본 원소는?", os: ["규소", "질소", "인", "탄소"], a: 4 },
+            { cat: "실생활 상식", q: "지구 대기 성분의 가장 많은 부피(약 78%)를 차지하는 기체 원소는?", os: ["산소", "질소", "수소", "아르곤"], a: 2 },
+            { cat: "실생활 상식", q: "인간이 호흡하고 물질이 연소하기 위해 필수적인 기체 원소는?", os: ["산소", "수소", "이산화탄소", "네온"], a: 1 },
+            { cat: "실생활 상식", q: "충치 예방을 위해 치약에 흔히 넣는 원소인 '불소'의 정식 화학 명칭은?", os: ["염소", "플루오린", "붕소", "규소"], a: 2 },
+            { cat: "실생활 상식", q: "밤거리를 밝히는 화려한 조명판인 '네온사인' 기체의 원자 번호는?", os: ["2번", "10번", "18번", "36번"], a: 2 },
+            { cat: "실생활 상식", q: "우리가 먹는 소금(NaCl)을 구성하는 두 원소는 나트륨과 무슨일까요?", os: ["칼륨", "염소", "황", "마그네슘"], a: 2 },
+            { cat: "실생활 상식", q: "반도체 칩 제조의 핵심 원료로 쓰이며, 모래의 주성분이기도 한 원소는?", os: ["탄소", "규소", "알루미늄", "인"], a: 2 },
+            { cat: "실생활 상식", q: "성냥의 마찰면이나 호신용 연막탄에 쓰이는 밤에 빛나는 원소는?", os: ["인", "황", "염소", "칼슘"], a: 1 },
+            { cat: "실생활 상식", q: "계란 노른자가 썩을 때 나는 특유의 지독한 냄새는 어떤 원소 때문일까요?", os: ["질소", "인", "황", "염소"], a: 3 },
+            { cat: "실생활 상식", q: "수영장 물을 소독하거나 수돗물 정제 시 특유의 소독내를 풍기는 원소는?", os: ["플루오린", "염소", "산소", "브롬"], a: 2 },
+            { cat: "실생활 상식", q: "대기 중에 질소, 산소 다음으로 세 번째로 많은 전구 충전용 비활성 기체는?", os: ["헬륨", "네온", "아르곤", "크립톤"], a: 3 },
+            { cat: "실생활 상식", q: "뼈와 치아의 주성분이며, 우유나 멸치에 많이 든 미네랄 원소는?", os: ["칼륨", "마그네슘", "철", "칼슘"], a: 4 },
+            { cat: "실생활 상식", q: "바나나에 많이 들어있으며, 체내 나트륨 배출을 돕는 알칼리 금속 원소는?", os: ["칼륨", "칼슘", "리튬", "마그네슘"], a: 1 },
+            { cat: "실생활 상식", q: "알루미늄 캔과 은박지 호일의 주성분이 되는 가볍고 무른 금속 원소는?", os: ["철", "아연", "알루미늄", "마그네슘"], a: 3 },
+            { cat: "실생활 상식", q: "식물의 녹색 엽록소 중심에 위치하며, 부족 시 눈 떨림을 유발하는 미네랄은?", os: ["칼슘", "나트륨", "마그네슘", "아연"], a: 3 },
+            { cat: "실생활 상식", q: "주기율표에서 가로줄을 뜻하는 용어는 무엇일까요?", os: ["족(Group)", "주기(Period)", "원자량", "할로젠"], a: 2 },
+            { cat: "실생활 상식", q: "주기율표에서 세로줄을 뜻하며 화학적 성질이 비슷한 원소들의 무리는?", os: ["주기(Period)", "족(Group)", "동위원소", "금속"], a: 2 }
+        ];
+
+        let studentName = "무명과학자"; let gameScore = 0; let userCoins = 4; let freeTickets = 1; let gachaLevel = 1; let upgCost = 8;
+        let collectionBuffs = {}; Object.keys(elementsData).forEach(k => collectionBuffs[k] = 0);
+        let activeQuizQueue = []; let currentProgressIndex = 0; let currentQuiz = null;
+        let fieldTowers = Array(16).fill(0); let monsters = []; let projectiles = []; let explosionParticles = [];
+        let poisonClouds = []; // SSR 독안개 장판 배열 추가
+        let canvas, ctx; let spawnTimer = 0; let monsterLevel = 1; let levelUpTimer = 0; let isGameOver = false;
+        let isQuizLocked = false;
+
+        const gridCount = 4; const cellSize = 60; const offsetX = 60; const offsetY = 60;
+        const path = [{x: 20, y: 20}, {x: 340, y: 20}, {x: 340, y: 340}, {x: 20, y: 340}, {x: 20, y: 40}];
+        const gradeOrder = ["C", "B", "A", "SR", "SSR"];
+
+        const upgradeCosts = [8, 16, 32, 64];
+        const gradeDamages = { C: 9, B: 15, A: 29, SR: 55, SSR: 132 };
+
+        window.onload = function() {
+            let input = prompt("🔬 원소 랜덤 타워 디펜스에 오신 것을 환영합니다!\n학생의 이름을 입력하세요:");
+            if(input && input.trim() !== "") studentName = input.trim();
+            document.getElementById("player-name").innerText = studentName;
+            canvas = document.getElementById("defense-canvas"); ctx = canvas.getContext("2d");
+            renderPeriodicTable(); initQuizEngine(); nextQuiz(); spawnFreeInitialTower(); updateUI();
+            canvas.addEventListener("click", handleCanvasClick);
+            setInterval(updateDefenseFrame, 1000 / 30);
+        };
+
+        function spawnFreeInitialTower() {
+            let startIdx = Math.floor(Math.random() * 16);
+            fieldTowers[startIdx] = { no: 8, symbol: "O", grade: "C", color: "#7f8c8d", baseDamage: gradeDamages.C, lastShot: 0, attackCooldown: 22 };
+        }
+
+        function restartGame() {
+            isGameOver = false; isQuizLocked = false; gameScore = 0; userCoins = 4; freeTickets = 1; gachaLevel = 1; upgCost = 8; monsterLevel = 1; spawnTimer = 0; levelUpTimer = 0;
+            fieldTowers.fill(0); monsters = []; projectiles = []; explosionParticles = []; poisonClouds = [];
+            Object.keys(elementsData).forEach(k => collectionBuffs[k] = 0);
+            document.getElementById("retry-overlay").style.display = "none";
+            document.getElementById("quiz-feedback").style.display = "none";
+            initQuizEngine(); nextQuiz(); spawnFreeInitialTower(); updateUI();
+        }
+
+        function initQuizEngine() { activeQuizQueue = [...masterQuizBank]; shuffleArray(activeQuizQueue); currentProgressIndex = 0; }
+        function shuffleArray(arr) { for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); let temp = arr[i]; arr[i] = arr[j]; arr[j] = temp; } }
+
+        function switchTab(tabName) {
+            ["quiz", "table"].forEach(t => {
+                document.getElementById(`panel-${t}`).classList.remove("active");
+                document.getElementById(`btn-${t}`).classList.remove("active");
+            });
+            document.getElementById(`panel-${tabName}`).classList.add("active");
+            document.getElementById(`btn-${tabName}`).classList.add("active");
+        }
+
+        function renderPeriodicTable() {
+            const table = document.getElementById("periodic-table"); table.innerHTML = "";
+            table.appendChild(createCell(1)); let empty = document.createElement("div"); empty.className = "empty-cell"; table.appendChild(empty); table.appendChild(createCell(2));
+            for(let i=3; i<=10; i++) table.appendChild(createCell(i));
+            for(let i=11; i<=18; i++) table.appendChild(createCell(i));
+        }
+
+        function createCell(num) {
+            const cell = document.createElement("div"); cell.className = `element-cell acquired ${elementsData[num].grade}`; cell.id = `cell-${num}`;
+            cell.innerHTML = `<div>${elementsData[num].symbol}</div><div id="buff-stack-${num}" style="font-size:8px; color:#f1c40f;">+0%</div>`;
+            return cell;
+        }
+
+        function getGachaRates() {
+            if (gachaLevel === 2) return { C: 40, B: 32, A: 18, SR: 8, SSR: 2 };
+            if (gachaLevel === 3) return { C: 25, B: 35, A: 24, SR: 12, SSR: 4 };
+            if (gachaLevel === 4) return { C: 15, B: 30, A: 30, SR: 18, SSR: 7 };
+            if (gachaLevel >= 5) return { C: 5, B: 20, A: 35, SR: 25, SSR: 15 };
+            return { C: 52, B: 30, A: 14, SR: 3, SSR: 1 };
+        }
+
+        function updateUI() {
+            document.getElementById("score-count").innerText = gameScore; document.getElementById("coin-count").innerText = Math.floor(userCoins);
+            document.getElementById("ticket-count").innerText = freeTickets; document.getElementById("mob-count").innerText = monsters.length;
+            document.getElementById("monster-level").innerText = monsterLevel; document.getElementById("quiz-progress").innerText = `${currentProgressIndex} / ${activeQuizQueue.length}`;
+            
+            let hasMegaBoss = monsters.some(m => m.isMegaBoss);
+            let hasBoss = monsters.some(m => m.isBoss);
+            const alertBox = document.getElementById("boss-alert");
+            if(hasMegaBoss) {
+                alertBox.style.display = "block";
+                alertBox.style.background = "linear-gradient(90deg, #701a75, #dc2626, #701a75)";
+                alertBox.innerText = `🚨 EMERGENCY: ${monsterLevel}Lv 피의 주기를 맞이하여 '초거대 각성 칼날부리'가 깨어났습니다! 🚨`;
+            } else if(hasBoss) {
+                alertBox.style.display = "block";
+                alertBox.style.background = "linear-gradient(90deg, rgba(127,29,29,0.95), rgba(211,84,0,0.95), rgba(127,29,29,0.95))";
+                alertBox.innerText = `🦅 WARNING: 분노한 붉은 깃털의 '거대 황금부리 칼날부리' 보스가 출현했습니다! 🦅`;
+            } else {
+                alertBox.style.display = "none";
+            }
+
+            Object.keys(collectionBuffs).forEach(num => {
+                const stack = collectionBuffs[num]; const label = document.getElementById(`buff-stack-${num}`); if(label) label.innerText = `+${stack * 50}%`;
+                const cell = document.getElementById(`cell-${num}`); if(cell) cell.style.opacity = stack > 0 ? "1" : "0.2";
+            });
+            let r = getGachaRates(); document.getElementById("chance-display").innerText = `확률 레벨 ${gachaLevel} : [C:${r.C}%] [B:${r.B}%] [A:${r.A}%] [SR:${r.SR}%] [SSR:${r.SSR}%]`;
+            
+            const upgBtn = document.getElementById("btn-upgrade");
+            if(gachaLevel >= 5) {
+                document.getElementById("upg-cost").innerText = "MAX";
+                upgBtn.disabled = true;
+            } else {
+                document.getElementById("upg-cost").innerText = upgradeCosts[gachaLevel - 1];
+                upgBtn.disabled = false;
+            }
+        }
+
+        function nextQuiz() {
+            if(currentProgressIndex >= activeQuizQueue.length) { shuffleArray(activeQuizQueue); currentProgressIndex = 0; }
+            currentQuiz = activeQuizQueue[currentProgressIndex];
+            document.getElementById("quiz-category").innerText = `분류: ${currentQuiz.cat}`; document.getElementById("quiz-question").innerText = currentQuiz.q;
+            for(let i=1; i<=4; i++) document.getElementById(`opt${i}`).innerText = currentQuiz.os[i-1];
+        }
+
+        function checkAnswer(chosen) {
+            if(isGameOver || !currentQuiz || isQuizLocked) return;
+            isQuizLocked = true;
+
+            const pop = document.getElementById("quiz-feedback");
+            const popTitle = document.getElementById("feedback-title");
+            const popMsg = document.getElementById("feedback-msg");
+            const correctText = currentQuiz.os[currentQuiz.a - 1];
+
+            if(chosen === currentQuiz.a) {
+                userCoins += 2; gameScore += 100; playSound('correct');
+                pop.className = "feedback-popup correct-pop";
+                popTitle.innerText = "⭕ 정답입니다!";
+                popTitle.style.color = "#2ecc71";
+                popMsg.innerText = `(+2 코인 획득 / 스코어 상승!)`;
+            } 
+            else {
+                userCoins = Math.max(0, userCoins - 1); playSound('wrong');
+                pop.className = "feedback-popup";
+                popTitle.innerText = "❌ 오답입니다!";
+                popTitle.style.color = "#e74c3c";
+                popMsg.innerHTML = `정답은 <span style="color:#f1c40f;">[ ${correctText} ]</span> 이었습니다.<br><span style="color:#bdc3c7; font-size:12px;">(자원 페널티: -1 코인)</span>`;
+            }
+
+            pop.style.display = "block";
+
+            setTimeout(() => {
+                pop.style.display = "none";
+                currentProgressIndex++;
+                updateUI();
+                nextQuiz();
+                isQuizLocked = false;
+            }, 1000);
+        }
+
+        function drawGacha(mode) {
+            if (mode === 'coin') { if (userCoins < 4) return; userCoins -= 4; } else { if (freeTickets < 1) return; freeTickets--; }
+            let emptyIndices = []; fieldTowers.forEach((t, i) => { if(t === 0) emptyIndices.push(i); }); if(emptyIndices.length === 0) return;
+
+            let r = getGachaRates(); let rand = Math.random() * 100; let grade = "C";
+            if (rand < r.SSR) grade = "SSR"; 
+            else if (rand < r.SSR + r.SR) grade = "SR"; 
+            else if (rand < r.SSR + r.SR + r.A) grade = "A"; 
+            else if (rand < r.SSR + r.SR + r.A + r.B) grade = "B";
+
+            let pool = Object.values(elementsData).filter(el => el.grade === grade); let sel = pool[Math.floor(Math.random() * pool.length)];
+            let targetIdx = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+
+            fieldTowers[targetIdx] = { no: sel.no, symbol: sel.symbol, grade: sel.grade, color: sel.color, baseDamage: gradeDamages[grade], lastShot: 0, attackCooldown: grade === "SSR" ? 14 : 20 };
+            updateUI();
+        }
+
+        function upgradeGacha() { 
+            if(gachaLevel >= 5) return;
+            let currentCost = upgradeCosts[gachaLevel - 1];
+            if(userCoins < currentCost) return; 
+            
+            userCoins -= currentCost; 
+            gachaLevel++; 
+            updateUI(); 
+        }
+
+        function combineFieldTowers() {
+            let buckets = { C: [], B: [], A: [], SR: [], SSR: [] }; fieldTowers.forEach((t, idx) => { if(t !== 0) buckets[t.grade].push(idx); });
+            for(let i=0; i<gradeOrder.length - 1; i++) {
+                let currG = gradeOrder[i]; let nextG = gradeOrder[i+1];
+                if(buckets[currG].length >= 3) {
+                    for(let k=0; k<3; k++) fieldTowers[buckets[currG].pop()] = 0;
+                    let pool = Object.values(elementsData).filter(el => el.grade === nextG); let spawned = pool[Math.floor(Math.random() * pool.length)];
+                    let emptyIdx = fieldTowers.indexOf(0);
+                    if(emptyIdx !== -1) fieldTowers[emptyIdx] = { no: spawned.no, symbol: spawned.symbol, grade: spawned.grade, color: spawned.color, baseDamage: gradeDamages[nextG], lastShot: 0, attackCooldown: nextG === "SSR" ? 14 : 20 };
+                    gameScore += 200; break;
+                }
+            }
+            updateUI();
+        }
+
+        function handleCanvasClick(e) {
+            const rect = canvas.getBoundingClientRect(); const mouseX = e.clientX - rect.left; const mouseY = e.clientY - rect.top;
+            for (let i = 0; i < gridCount; i++) {
+                for (let j = 0; j < gridCount; j++) {
+                    let cellX = offsetX + i * cellSize; let cellY = offsetY + j * cellSize;
+                    if (mouseX >= cellX && mouseX <= cellX + cellSize && mouseY >= cellY && mouseY <= cellY + cellSize) {
+                        let idx = j * gridCount + i; let t = fieldTowers[idx];
+                        if (t && t !== 0) { collectionBuffs[t.no] += 1; gameScore += 300; fieldTowers[idx] = 0; updateUI(); return; }
+                    }
+                }
+            }
+        }
+
+        function createExplosion(x, y, color, grade) {
+            let count = grade === "SR" ? 18 : (grade === "SSR" ? 25 : 8);
+            for (let i = 0; i < count; i++) {
+                let angle = Math.random() * Math.PI * 2; let speed = Math.random() * 3 + 1;
+                explosionParticles.push({ x: x, y: y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, radius: Math.random() * 2 + 1, color: color, alpha: 1.0, decay: 0.04 });
+            }
+        }
+
+        function damageMonster(mob, dmg, projectile) {
+            if(projectile.grade === "B") { mob.slowTimer = 90; }
+            mob.hp -= dmg; createExplosion(mob.x, mob.y, projectile.color, projectile.grade); playSound('hit');
+
+            // [SSR 리워크] 타격 지점에 지속 데미지를 주는 독안개 장판 생성
+            if(projectile.grade === "SSR" && !projectile.isSplashChild) {
+                poisonClouds.push({
+                    x: mob.x, y: mob.y, radius: 45, damage: dmg * 0.15, duration: 90, maxDuration: 90, color: projectile.color
+                });
+            }
+
+            if(mob.hp <= 0) {
+                let idx = monsters.indexOf(mob);
+                if(idx !== -1) { 
+                    gameScore += mob.isMegaBoss ? 5000 : (mob.isBoss ? 1000 : 15); 
+                    if (mob.isMegaBoss) { freeTickets += 3; } else if (mob.isBoss) { freeTickets += 1; }
+                    monsters.splice(idx, 1); 
+                    updateUI(); 
+                }
+            }
+        }
+
+        function updateDefenseFrame() {
+            if(isGameOver) return;
+            
+            levelUpTimer++; if(levelUpTimer >= 180) { monsterLevel++; levelUpTimer = 0; updateUI(); }
+
+            if(spawnTimer++ % 28 === 0) {
+                let isMegaBoss = (monsterLevel % 100 === 0);
+                let isBoss = !isMegaBoss && (Math.random() < 0.12);
+                
+                let baseHp = 10 + Math.pow(monsterLevel, 1.45) * 5.2;
+                let hpValue = baseHp;
+                let speedValue = 2.1; 
+                let radiusValue = 10;
+                
+                if (isMegaBoss) {
+                    hpValue = baseHp * 65; 
+                    speedValue = 0.7;
+                    radiusValue = 25;
+                } else if (isBoss) {
+                    hpValue = baseHp * 6.5; 
+                    speedValue = 1.1;
+                    radiusValue = 18;
+                }
+
+                monsters.push({
+                    x: path[0].x, y: path[0].y, nodeIdx: 0, hp: hpValue, maxHp: hpValue,
+                    baseSpeed: speedValue, slowTimer: 0, isBoss: isBoss, isMegaBoss: isMegaBoss, radius: radiusValue, dirX: 1, dirY: 0
+                });
+                updateUI();
+            }
+
+            for(let i = monsters.length - 1; i >= 0; i--) {
+                let m = monsters[i]; let currentSpeed = m.baseSpeed;
+                if(m.slowTimer > 0) { m.slowTimer--; currentSpeed = m.baseSpeed * 0.5; }
+                let targetNode = path[m.nodeIdx + 1];
+                let dx = targetNode.x - m.x; let dy = targetNode.y - m.y; let dist = Math.sqrt(dx*dx + dy*dy);
+                
+                if(dist > 0) { m.dirX = dx / dist; m.dirY = dy / dist; }
+
+                if(dist <= currentSpeed) {
+                    m.nodeIdx++; if(m.nodeIdx >= path.length - 1) { m.nodeIdx = 0; m.x = path[0].x; m.y = path[0].y; }
+                } else { m.x += m.dirX * currentSpeed; m.y += m.dirY * currentSpeed; }
+            }
+
+            // [SSR 리워크] 독안개 장판 업데이트 및 범위 내 몬스터 주기적 데미지 처리
+            for(let i = poisonClouds.length - 1; i >= 0; i--) {
+                let cloud = poisonClouds[i];
+                cloud.duration--;
+                
+                // 5프레임마다 장판 위의 몬스터들에게 데미지 전달
+                if(cloud.duration % 5 === 0) {
+                    monsters.forEach(m => {
+                        let dx = m.x - cloud.x;
+                        let dy = m.y - cloud.y;
+                        if(Math.sqrt(dx*dx + dy*dy) <= cloud.radius) {
+                            m.hp -= cloud.damage;
+                            if(m.hp <= 0) {
+                                let idx = monsters.indexOf(m);
+                                if(idx !== -1) {
+                                    gameScore += m.isMegaBoss ? 5000 : (m.isBoss ? 1000 : 15);
+                                    if (m.isMegaBoss) { freeTickets += 3; } else if (m.isBoss) { freeTickets += 1; }
+                                    monsters.splice(idx, 1);
+                                    updateUI();
+                                }
+                            }
+                        }
+                    });
+                }
+                if(cloud.duration <= 0) poisonClouds.splice(i, 1);
+            }
+
+            if(monsters.length >= 40) {
+                isGameOver = true; updateUI();
+                document.getElementById("final-score-txt").innerText = `연구원: ${studentName}\n최종 스코어 점수: ${gameScore} 점`;
+                document.getElementById("retry-overlay").style.display = "flex"; return;
+            }
+
+            fieldTowers.forEach((t, idx) => {
+                if(t === 0) return; t.lastShot++;
+                if(t.lastShot >= t.attackCooldown && monsters.length > 0) {
+                    let gx = idx % gridCount; let gy = Math.floor(idx / gridCount);
+                    let tX = offsetX + gx * cellSize + cellSize/2; let tY = offsetY + gy * cellSize + cellSize/2;
+                    let fDmg = t.baseDamage * (1 + (collectionBuffs[t.no] * 0.5));
+                    let pSizes = { C: 3, B: 5, A: 6, SR: 8, SSR: 11 };
+
+                    if(t.grade === "A") {
+                        let targets = monsters.slice(0, 2);
+                        targets.forEach(tgt => { projectiles.push({ x: tX, y: tY, target: tgt, speed: 9, damage: fDmg, size: pSizes.A, color: t.color, grade: "A", trail: [] }); });
+                        playSound('shoot');
+                    }
+                    else if(t.grade === "SR") {
+                        // [SR 리워크] 3쿠션 도탄 탄환 최초 발사 (첫 대상 타겟 지정 및 바운스 카운트 3 설정)
+                        let tgt = monsters[0];
+                        projectiles.push({ 
+                            x: tX, y: tY, target: tgt, speed: 9, damage: fDmg, size: pSizes.SR, color: t.color, 
+                            grade: "SR", bounceCount: 3, hitList: [tgt], trail: [] 
+                        });
+                        playSound('shoot');
+                    }
+                    else {
+                        let tgt = monsters[0];
+                        projectiles.push({ x: tX, y: tY, target: tgt, speed: 9, damage: fDmg, size: pSizes[t.grade], color: t.color, grade: t.grade, trail: [] });
+                        playSound('shoot');
+                    }
+                    t.lastShot = 0;
+                }
+            });
+
+            for(let i = projectiles.length - 1; i >= 0; i--) {
+                let p = projectiles[i]; 
+                if(!monsters.includes(p.target)) { projectiles.splice(i, 1); continue; }
+                let dx = p.target.x - p.x; let dy = p.target.y - p.y; let dist = Math.sqrt(dx*dx + dy*dy);
+                p.trail.push({x: p.x, y: p.y}); if(p.trail.length > 5) p.trail.shift();
+
+                if(dist <= p.speed) { 
+                    // [SR 리워크] 도탄 로직 처리
+                    if(p.grade === "SR" && p.bounceCount > 1) {
+                        let nextTarget = null;
+                        let closestDist = 9999;
+                        monsters.forEach(m => {
+                            if(!p.hitList.includes(m)) {
+                                let mdx = m.x - p.x;
+                                let mdy = m.y - p.y;
+                                let mdist = Math.sqrt(mdx*mdx + mdy*mdy);
+                                if(mdist < closestDist) {
+                                    closestDist = mdist;
+                                    nextTarget = m;
+                                }
+                            }
+                        });
+                        
+                        // 다음 도탄 대상이 있다면 투사체를 소멸시키지 않고 경로 변경 유도
+                        if(nextTarget) {
+                            p.bounceCount--;
+                            p.target = nextTarget;
+                            p.hitList.push(nextTarget);
+                            p.hp -= p.damage; // 기존 대상 데미지 가공
+                            damageMonster(p.target, p.damage, { grade: "C", color: p.color }); // 타격 처리만
+                        } else {
+                            damageMonster(p.target, p.damage, p);
+                            projectiles.splice(i, 1);
+                        }
+                    } else {
+                        damageMonster(p.target, p.damage, p);
+                        projectiles.splice(i, 1);
+                    }
+                } 
+                else { p.x += (dx / dist) * p.speed; p.y += (dy / dist) * p.speed; }
+            }
+
+            for(let i = explosionParticles.length - 1; i >= 0; i--) {
+                let ep = explosionParticles[i]; ep.x += ep.vx; ep.y += ep.vy; ep.alpha -= ep.decay;
+                if(ep.alpha <= 0) explosionParticles.splice(i, 1);
+            }
+            drawDefenseBoard();
+        }
+
+        function drawDefenseBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.strokeStyle = "#2c3e50"; ctx.lineWidth = 24; ctx.lineJoin = "round"; ctx.beginPath(); ctx.moveTo(path[0].x, path[0].y);
+            for(let i=1; i<path.length; i++) ctx.lineTo(path[i].x, path[i].y); ctx.stroke();
+
+            // [SSR 리워크] 바닥에 독안개 장판(지속 데미지 범위) 렌더링
+            poisonClouds.forEach(cloud => {
+                ctx.save();
+                let ratio = cloud.duration / cloud.maxDuration;
+                ctx.globalAlpha = ratio * 0.25;
+                ctx.fillStyle = cloud.color;
+                ctx.beginPath();
+                ctx.arc(cloud.x, cloud.y, cloud.radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = cloud.color;
+                ctx.lineWidth = 1.5;
+                ctx.globalAlpha = ratio * 0.5;
+                ctx.stroke();
+                ctx.restore();
+            });
+
+            ctx.fillStyle = "#1c1e24"; ctx.fillRect(offsetX, offsetY, cellSize*gridCount, cellSize*gridCount);
+            for(let i=0; i<=gridCount; i++) {
+                ctx.strokeStyle = "#2c3e50"; ctx.lineWidth = 1;
+                ctx.beginPath(); ctx.moveTo(offsetX, offsetY + i*cellSize); ctx.lineTo(offsetX + gridCount*cellSize, offsetY + i*cellSize); ctx.stroke();
+                ctx.beginPath(); ctx.moveTo(offsetX + i*cellSize, offsetY); ctx.lineTo(offsetX + i*cellSize, offsetY + gridCount*cellSize); ctx.stroke();
+            }
+
+            fieldTowers.forEach((t, idx) => {
+                if(t === 0) return; let gx = idx % gridCount; let gy = Math.floor(idx / gridCount);
+                let cx = offsetX + gx * cellSize; let cy = offsetY + gy * cellSize;
+                ctx.fillStyle = t.color; ctx.beginPath(); ctx.arc(cx + cellSize/2, cy + cellSize/2, 18, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = "#1a1c23"; ctx.font = "bold 13px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(t.symbol, cx + cellSize/2, cy + cellSize/2 - 2);
+                ctx.font = "8px Malgun Gothic"; ctx.fillText(`${t.grade}`, cx + cellSize/2, cy + cellSize/2 + 10);
+            });
+
+            monsters.forEach(m => {
+                if(m.slowTimer > 0) {
+                    ctx.save(); ctx.strokeStyle = "rgba(41, 128, 185, 0.8)"; ctx.lineWidth = 3;
+                    ctx.beginPath(); ctx.arc(m.x, m.y, m.radius + 5, 0, Math.PI*2); ctx.stroke(); ctx.restore();
+                }
+
+                ctx.save();
+                ctx.translate(m.x, m.y);
+                let angle = Math.atan2(m.dirY, m.dirX);
+                ctx.rotate(angle);
+
+                if(m.isMegaBoss) {
+                    ctx.fillStyle = "#4a044e";
+                    ctx.beginPath(); ctx.arc(0, 0, m.radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#1e1b4b";
+                    ctx.beginPath(); ctx.moveTo(-m.radius+4, -10); ctx.lineTo(-m.radius-15, -25); ctx.lineTo(-m.radius+15, -15); ctx.fill();
+                    ctx.fillStyle = "#f59e0b";
+                    ctx.beginPath(); ctx.moveTo(m.radius - 5, -12); ctx.lineTo(m.radius + 28, 0); ctx.lineTo(m.radius - 5, 12); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(5, -7, 6, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = "#dc2626"; ctx.beginPath(); ctx.arc(7, -7, 3, 0, Math.PI*2); ctx.fill();
+                } else if(m.isBoss) {
+                    ctx.fillStyle = "#a93226";
+                    ctx.beginPath(); ctx.arc(0, 0, m.radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#641e16";
+                    ctx.beginPath(); ctx.moveTo(-m.radius+4, -6); ctx.lineTo(-m.radius-10, -18); ctx.lineTo(-m.radius+10, -10); ctx.fill();
+                    ctx.fillStyle = "#f1c40f";
+                    ctx.beginPath(); ctx.moveTo(m.radius - 4, -8); ctx.lineTo(m.radius + 18, 0); ctx.lineTo(m.radius - 4, 8); ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(4, -5, 4, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = "#000000"; ctx.beginPath(); ctx.arc(6, -5, 2.2, 0, Math.PI*2); ctx.fill();
+                } else {
+                    ctx.fillStyle = "#e67e22";
+                    ctx.beginPath(); ctx.arc(0, 0, m.radius, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = "#d35400";
+                    ctx.beginPath(); ctx.moveTo(-m.radius, -4); ctx.lineTo(-m.radius - 6, -10); ctx.lineTo(-m.radius + 2, -6); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(-m.radius, 4); ctx.lineTo(-m.radius - 6, 10); ctx.lineTo(-m.radius + 2, 6); ctx.fill();
+                    ctx.fillStyle = "#f39c12";
+                    ctx.beginPath(); ctx.moveTo(m.radius - 2, -5); ctx.lineTo(m.radius + 10, 0); ctx.lineTo(m.radius - 2, 5); ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = "#d35400"; ctx.lineWidth = 1;
+                    ctx.beginPath(); ctx.moveTo(m.radius - 2, 0); ctx.lineTo(m.radius + 7, 0); ctx.stroke();
+                    ctx.fillStyle = "#ffffff"; ctx.beginPath(); ctx.arc(2, -3, 2.5, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = "#000000"; ctx.beginPath(); ctx.arc(3, -3, 1.2, 0, Math.PI*2); ctx.fill();
+                }
+                ctx.restore();
+
+                let barW = m.isMegaBoss ? 60 : (m.isBoss ? 46 : 22); ctx.fillStyle = "#555"; ctx.fillRect(m.x - barW/2, m.y - (m.radius + 9), barW, 4);
+                ctx.fillStyle = m.isMegaBoss ? "#df00ff" : (m.isBoss ? "#f1c40f" : "#2ecc71"); ctx.fillRect(m.x - barW/2, m.y - (m.radius + 9), Math.max(0, (m.hp / m.maxHp) * barW), 4);
+            });
+
+            projectiles.forEach(p => {
+                p.trail.forEach((pos, idx) => {
+                    ctx.save(); ctx.globalAlpha = (idx / p.trail.length) * 0.3; ctx.fillStyle = p.color;
+                    ctx.beginPath(); ctx.arc(pos.x, pos.y, p.size, 0, Math.PI*2); ctx.fill(); ctx.restore();
+                });
+                ctx.save(); if(p.grade === "SSR" || p.grade === "SR") { ctx.shadowColor = p.color; ctx.shadowBlur = 10; }
+                ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); ctx.restore();
+            });
+
+            explosionParticles.forEach(ep => {
+                ctx.save(); ctx.globalAlpha = ep.alpha; ctx.fillStyle = ep.color; ctx.beginPath(); ctx.arc(ep.x, ep.y, ep.radius, 0, Math.PI*2); ctx.fill(); ctx.restore();
+            });
+        }
+    </script>
+</body>
+</html>
